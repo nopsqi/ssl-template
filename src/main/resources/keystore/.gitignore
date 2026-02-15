@@ -1,0 +1,26 @@
+# Ignore all keystore files
+*.p12
+*.jks
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+
+# WHY?
+# Keystores contain private keys which must NEVER be committed to version control.
+# If your private key is exposed:
+#   - Anyone can impersonate your server
+#   - Encrypted traffic can be decrypted
+#   - Certificate must be revoked and regenerated
+#
+# WHAT TO COMMIT:
+#   - Scripts to generate keystores (scripts/*.sh)
+#   - Configuration files (application.yaml)
+#   - This .gitignore file
+#   - README with instructions
+#
+# WHAT NOT TO COMMIT:
+#   - Actual keystore files
+#   - Private keys in any format
+#   - Passwords (use environment variables)

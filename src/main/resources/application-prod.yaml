@@ -1,0 +1,186 @@
+# ============================================================================
+# Production Profile SSL Configuration
+# ============================================================================
+#
+# This profile is designed for production environments with real certificates
+# from trusted Certificate Authorities (Let's Encrypt, DigiCert, etc.).
+#
+# CRITICAL: All sensitive values use environment variables!
+#
+# Activate with: --spring.profiles.active=prod
+# Or set: SPRING_PROFILES_ACTIVE=prod
+#
+
+server:
+  # Production typically runs on standard HTTPS port
+  # WHY 443?
+  #   - Standard HTTPS port (no port in URL needed)
+  #   - Requires running as root or using setcap/authbind
+  #   - Alternatively, use reverse proxy (nginx/Apache) on 443
+  #     and forward to application on 8443
+  port: ${SERVER_PORT:8443}
+
+  ssl:
+    enabled: true
+
+    # CRITICAL: Use environment variables for all sensitive data
+    # WHY?
+    #   - Never commit certificates/passwords to version control
+    #   - Different certificates per environment (dev/staging/prod)
+    #   - Easier secret management with tools like Vault, K8s secrets
+    #   - Enables automated certificate rotation
+
+    # Keystore path - typically external file in production
+    # Example: file:/etc/ssl/certs/app-keystore.p12
+    key-store: ${SSL_KEYSTORE_PATH}
+
+    # Keystore password from environment
+    key-store-password: ${SSL_KEYSTORE_PASSWORD}
+
+    key-store-type: ${SSL_KEYSTORE_TYPE:PKCS12}
+
+    # Certificate alias within the keystore
+    key-alias: ${SSL_KEY_ALIAS}
+
+    # Trust store for validating client certificates (mutual TLS)
+    # WHY separate from key-store?
+    #   - key-store: YOUR identity (private key + certificate)
+    #   - trust-store: WHO YOU TRUST (CA certificates)
+    # WHEN needed?
+    #   - Mutual TLS (client certificate authentication)
+    #   - Service-to-service communication
+    #   - Microservices with mTLS
+    trust-store: ${SSL_TRUSTSTORE_PATH:#{null}}
+    trust-store-password: ${SSL_TRUSTSTORE_PASSWORD:#{null}}
+    trust-store-type: ${SSL_TRUSTSTORE_TYPE:PKCS12}
+
+    # Client authentication mode
+    # Production might enable mutual TLS for API clients
+    # Options: none, want, need
+    client-auth: ${SSL_CLIENT_AUTH:none}
+
+    # Strict protocol configuration
+    # WHY only TLS 1.2 and 1.3?
+    #   - TLS 1.0 and 1.1 are deprecated (RFC 8996)
+    #   - Major browsers disabled TLS 1.0/1.1 in 2020
+    #   - PCI DSS requires TLS 1.2+ for payment processing
+    enabled-protocols: TLSv1.2,TLSv1.3
+
+    # Strong cipher suites only
+    # WHY these specific ciphers?
+    #   - GCM provides authenticated encryption (prevents tampering)
+    #   - ECDHE provides forward secrecy (past traffic stays secure)
+    #   - AES 128/256 provides strong encryption
+    #   - SHA256/384 provides secure hashing
+    ciphers: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+
+# SSL Info Controller - DISABLED in production
+ssl:
+  info:
+    # WHY disabled?
+    #   - Prevents information disclosure
+    #   - Certificate details could help attackers
+    #   - Expiration dates reveal certificate lifecycle
+    # ALTERNATIVES for monitoring:
+    #   - Dedicated monitoring endpoints behind auth
+    #   - External certificate monitoring tools
+    #   - Log-based monitoring with alerts
+    enabled: false
+
+    show-private-keys: false
+
+# Production Logging - Less verbose
+logging:
+  level:
+    dev.nopsqi: INFO
+
+    # Production logging focuses on errors and warnings
+    # WHY not DEBUG?
+    #   - High log volume impacts performance
+    #   - Fills disk space quickly
+    #   - May log sensitive information
+    # WHEN to enable DEBUG:
+    #   - Temporarily when troubleshooting issues
+    #   - With log sampling/filtering
+    org.apache.tomcat.util.net: WARN
+    org.springframework.boot.web.embedded.tomcat: WARN
+
+# ============================================================================
+# PRODUCTION DEPLOYMENT CHECKLIST
+# ============================================================================
+#
+# 1. Certificate Acquisition:
+#    □ Obtain certificate from trusted CA
+#      - Let's Encrypt (free, automated with certbot)
+#      - Commercial CA (DigiCert, GlobalSign, etc.)
+#    □ Verify certificate chain is complete
+#    □ Test certificate with SSL Labs (ssllabs.com/ssltest)
+#
+# 2. Environment Variables:
+#    □ Set SSL_KEYSTORE_PATH (e.g., /etc/ssl/certs/app.p12)
+#    □ Set SSL_KEYSTORE_PASSWORD (use secrets manager)
+#    □ Set SSL_KEY_ALIAS (certificate alias in keystore)
+#    □ Set SSL_CLIENT_AUTH if using mutual TLS
+#
+# 3. Security Hardening:
+#    □ Enable HTTP to HTTPS redirect
+#    □ Configure HSTS headers (max-age=31536000)
+#    □ Set up CAA DNS records
+#    □ Enable OCSP stapling
+#    □ Configure certificate pinning for mobile apps
+#
+# 4. Certificate Renewal:
+#    □ Set up automated renewal (certbot, cert-manager)
+#    □ Configure monitoring for expiration (30 days warning)
+#    □ Test renewal process in staging
+#    □ Document manual renewal procedure
+#
+# 5. Monitoring:
+#    □ Monitor certificate expiration dates
+#    □ Alert on SSL/TLS handshake failures
+#    □ Track cipher suite usage
+#    □ Monitor for deprecated protocols
+#    □ Regular SSL Labs scans
+#
+# 6. Infrastructure:
+#    □ Use reverse proxy for SSL termination (recommended)
+#      - nginx, Apache, HAProxy, cloud load balancer
+#      - Offloads SSL processing from application
+#      - Centralized certificate management
+#      - Better performance and flexibility
+#    □ OR run application with SSL directly
+#      - Simpler deployment (no proxy)
+#      - Requires elevated privileges for port 443
+#      - Application manages certificates
+#
+# 7. Backup and Disaster Recovery:
+#    □ Backup keystores securely
+#    □ Store backup in encrypted storage
+#    □ Document certificate restoration process
+#    □ Test restoration procedure
+#
+# ============================================================================
+# ENVIRONMENT VARIABLE EXAMPLES
+# ============================================================================
+#
+# Export these in your production environment:
+#
+#   export SSL_KEYSTORE_PATH=/etc/ssl/certs/myapp.p12
+#   export SSL_KEYSTORE_PASSWORD=SecureRandomPassword123!
+#   export SSL_KEY_ALIAS=myapp-prod
+#   export SSL_CLIENT_AUTH=none
+#   export SERVER_PORT=8443
+#
+# For Kubernetes:
+#   Create secrets: kubectl create secret generic ssl-certs \
+#     --from-file=keystore=/path/to/keystore.p12
+#   Mount secret as volume in pod
+#   Reference via environment variables
+#
+# For Docker:
+#   docker run -e SSL_KEYSTORE_PATH=/certs/keystore.p12 \
+#     -e SSL_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD \
+#     -v /host/certs:/certs:ro \
+#     myapp:latest
+#
+# ============================================================================

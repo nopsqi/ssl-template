@@ -1,0 +1,69 @@
+# ============================================================================
+# Development Profile SSL Configuration
+# ============================================================================
+#
+# This profile is designed for local development with self-signed certificates.
+# It has relaxed security settings that would NOT be appropriate for production.
+#
+# Activate with: --spring.profiles.active=dev
+# Or set: SPRING_PROFILES_ACTIVE=dev
+#
+
+server:
+  ssl:
+    enabled: true
+    # Development keystore with self-signed certificate
+    key-store: classpath:keystore/ssl-template.p12
+    key-store-password: changeit
+    key-store-type: PKCS12
+    key-alias: ssl-template
+
+# SSL Info - Fully enabled in development
+ssl:
+  info:
+    # WHY enabled in dev?
+    #   - Helpful for debugging SSL configuration
+    #   - Allows inspecting certificate details easily
+    #   - No security risk since it's localhost only
+    enabled: true
+
+    # Still false even in development
+    # WHY? Teaching moment - this should NEVER be true
+    show-private-keys: false
+
+# Development Logging - More verbose
+logging:
+  level:
+    dev.nopsqi: DEBUG
+
+    # More detailed SSL logging for troubleshooting
+    # WHY DEBUG in development?
+    #   - Helps diagnose SSL handshake issues
+    #   - Shows cipher suite negotiation
+    #   - Reveals certificate validation details
+    org.apache.tomcat.util.net: DEBUG
+    org.springframework.boot.web.embedded.tomcat: DEBUG
+
+# ============================================================================
+# DEVELOPMENT CONSIDERATIONS
+# ============================================================================
+#
+# Self-Signed Certificates:
+#   - Browsers will show security warnings (expected behavior)
+#   - Use browser's "Accept Risk" or add exception
+#   - curl requires -k or --insecure flag
+#   - PostMan/Insomnia: disable SSL verification
+#
+# Why accept these issues in development?
+#   - No cost (free certificate)
+#   - No external dependencies (no CA required)
+#   - Fast iteration (generate new cert instantly)
+#   - Same configuration patterns as production
+#   - Tests SSL code paths without production complexity
+#
+# Testing self-signed certificates:
+#   curl -k https://localhost:8443/api/health
+#   openssl s_client -connect localhost:8443 -showcerts
+#   wget --no-check-certificate https://localhost:8443/api/health
+#
+# ============================================================================
